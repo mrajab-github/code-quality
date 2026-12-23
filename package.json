@@ -1,0 +1,27 @@
+{
+  "name": "code-quality",
+  "version": "1.0.0",
+  "description": "The no-patchwork check shared by all projects.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "patch-check": "cli.mjs"
+  },
+  "exports": {
+    ".": "./check.mjs"
+  },
+  "files": [
+    "check.mjs",
+    "cli.mjs"
+  ],
+  "scripts": {
+    "check": "node cli.mjs",
+    "test": "node --test check.test.mjs && npm run check"
+  },
+  "dependencies": {
+    "typescript": "7.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
