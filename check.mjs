@@ -26,6 +26,7 @@ import { SyntaxKind, LanguageVariant } from "typescript/ast";
 import { createScanner } from "typescript/ast/scanner";
 import { API } from "typescript/sync";
 
+/** The names of the rules, as they are printed. */
 export const RULES = {
   typeChecksOff: "type-checks-off",
   testsDontCount: "tests-dont-count",
@@ -39,7 +40,8 @@ export const RULES = {
 export const MIN_COPY_TOKENS = 40;
 
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", ".expo", "web-build", ".wrangler", "coverage", "test-results", "playwright-report"]);
-const CODE_EXT = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]);
+/** The kinds of files that are read as code. */
+export const CODE_EXT = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]);
 const STYLE_EXT = new Set([".css", ".scss", ".sass", ".less", ".html", ".htm"]);
 const YAML_EXT = new Set([".yml", ".yaml"]);
 const TEST_DIRS = new Set(["tests", "testing", "__tests__", "e2e", "fixtures"]);
@@ -54,7 +56,8 @@ const SHORTCUT_CALLS = new Set(["xit", "xtest", "xdescribe", "fit", "fdescribe"]
 const LATER_WORDS = [/\b(?:TODO|FIXME|HACK|XXX)\b/, /\b(?:todo|fixme|hack)\s*:/i, /\bwork-?arounds?\b/i, /\bquick[- ]?fix(?:es|ed)?\b/i];
 const IMPORTANT_FLAG = /!\s*important\b/i;
 
-const toPosix = (p) => p.split(sep).join("/");
+/** A path with forward slashes, on Windows too. */
+export const toPosix = (p) => p.split(sep).join("/");
 
 /** Test code: test files, test folders, the shared test helpers. Everything else is shipped code. */
 export function isTestFile(relPath) {
@@ -128,7 +131,7 @@ const children = (node) => {
  * the inside of a string, template or regular expression is never read as code or as a comment.
  * Names become "$" so copies with other names still match.
  */
-function tokenize(sf, text, variant) {
+export function tokenize(sf, text, variant) {
   const tokens = [];
   const comments = [];
   const scanner = createScanner(false, variant);
@@ -189,9 +192,10 @@ function tokenRange(tokens, start, end) {
 
 const isStringLike = (node) => node !== undefined && STRING_KINDS.has(node.kind);
 const isFunctionLike = (node) => node !== undefined && (node.kind === SyntaxKind.ArrowFunction || node.kind === SyntaxKind.FunctionExpression);
-const words = (s) => s.replace(/^\/\/|^\/\*+|\*+\/$/g, "").match(/[\p{L}\p{N}'-]+/gu) ?? [];
+/** The words of a comment, without its marks. */
+export const words = (s) => s.replace(/^\/\/|^\/\*+|\*+\/$/g, "").match(/[\p{L}\p{N}'-]+/gu) ?? [];
 /** Text that says why: three words or more. Used for comments and for the reason of a skip. */
-const saysWhyText = (text) => words(text).length >= 3;
+export const saysWhyText = (text) => words(text).length >= 3;
 const saysWhy = (comment) => saysWhyText(comment.text);
 
 /** Names that are fixed values, not something that changes from run to run. */
@@ -457,7 +461,8 @@ export function checkStyles(relPath, text) {
 
 // ---------------------------------------------------------------- the whole repo
 
-function walk(root, dir, files, dirs) {
+/** Puts every file and folder under `dir` into the two lists, installed and built folders left out. */
+export function walk(root, dir, files, dirs) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (SKIP_DIRS.has(entry.name)) continue;
     const full = join(dir, entry.name);
@@ -507,26 +512,35 @@ export function checkRepo(root) {
   return violations.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }
 
+/** One problem as text: where, which rule, why, and how to fix it. */
 export function format(v) {
   return `${v.file}:${v.line}  [${v.rule}] ${v.message}\n    fix: ${v.fix}`;
 }
 
-/** The command line: reads --root (default: the current folder), prints, and returns the exit code. */
-export function main(args) {
+/**
+ * The command line of a check: reads --root (default: the current folder), prints what `check`
+ * finds there, and returns the exit code (0 fine, 1 problems, 2 no such folder).
+ */
+export function runCheck(args, { command, title, rule, check }) {
   const at = args.indexOf("--root");
   const root = at >= 0 && args[at + 1] ? resolve(args[at + 1]) : process.cwd();
   if (!existsSync(root)) {
-    console.error(`patch-check: no folder ${root}`);
+    console.error(`${command}: no folder ${root}`);
     return 2;
   }
   const started = performance.now();
-  const violations = checkRepo(root);
+  const violations = check(root);
   const seconds = ((performance.now() - started) / 1000).toFixed(1);
   if (violations.length) {
-    console.error(`Patchwork check failed: ${violations.length} problem(s). Patchwork is not allowed (no exception list).\n`);
+    console.error(`${title} failed: ${violations.length} problem(s). ${rule}\n`);
     for (const v of violations) console.error(format(v));
     return 1;
   }
-  console.log(`Patchwork check passed (${seconds} s).`);
+  console.log(`${title} passed (${seconds} s).`);
   return 0;
+}
+
+/** The command line of the patchwork check. */
+export function main(args) {
+  return runCheck(args, { command: "patch-check", title: "Patchwork check", rule: "Patchwork is not allowed (no exception list).", check: checkRepo });
 }
