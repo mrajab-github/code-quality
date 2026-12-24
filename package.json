@@ -1,22 +1,26 @@
 {
   "name": "code-quality",
-  "version": "1.0.0",
-  "description": "The no-patchwork check shared by all projects.",
+  "version": "1.1.0",
+  "description": "The no-patchwork check and the comment check shared by all projects.",
   "type": "module",
   "private": true,
   "bin": {
-    "patch-check": "cli.mjs"
+    "patch-check": "cli.mjs",
+    "comment-check": "comments-cli.mjs"
   },
   "exports": {
-    ".": "./check.mjs"
+    ".": "./check.mjs",
+    "./comments": "./comments.mjs"
   },
   "files": [
     "check.mjs",
-    "cli.mjs"
+    "cli.mjs",
+    "comments.mjs",
+    "comments-cli.mjs"
   ],
   "scripts": {
-    "check": "node cli.mjs",
-    "test": "node --test check.test.mjs && npm run check"
+    "check": "node cli.mjs && node comments-cli.mjs",
+    "test": "node --test check.test.mjs comments.test.mjs && npm run check"
   },
   "dependencies": {
     "typescript": "7.1.2"
