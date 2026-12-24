@@ -65,7 +65,9 @@ export function checkComments(relPath, text, sf) {
   const out = [];
   const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
   const add = (rule, line, message, fix) => out.push({ rule, file, line, message, fix });
-  const { tokens, comments } = tokenize(sf, text, /x$/.test(extname(file)) ? LanguageVariant.JSX : LanguageVariant.Standard);
+  // A program's `#!` line is not code: blanked out, so every place in the text stays the same.
+  const code = text.replace(/^#!.*/, (line) => " ".repeat(line.length));
+  const { tokens, comments } = tokenize(sf, code, /x$/.test(extname(file)) ? LanguageVariant.JSX : LanguageVariant.Standard);
   if (tokens.length === 0 && comments.length === 0) return out; // an empty file has nothing to explain
 
   const firstToken = tokens[0]?.pos ?? Infinity;
